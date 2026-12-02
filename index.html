@@ -37,6 +37,17 @@ button:focus-visible{outline:3px solid var(--shu);outline-offset:2px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px 20px}
 .card p,.card ul,.card ol{margin:0}.card ul,.card ol{padding-left:1.2em}
 small{color:var(--sub);font-size:13px}
+.guide{position:fixed;inset:0;z-index:20;background:rgb(10 10 12 / .72);display:flex;align-items:center;justify-content:center;padding:16px}
+.guide[hidden]{display:none}
+.gbox{background:var(--card);color:var(--ink);border-radius:12px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:22px 22px 18px;box-shadow:0 10px 40px rgb(0 0 0 / .4)}
+.gbox h2{font-size:23px;margin-bottom:12px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.steps li{display:grid;grid-template-columns:56px 1fr;gap:12px;align-items:start}
+.steps svg{width:56px;height:56px;background:var(--stage);border-radius:10px}
+.steps b{display:block;font-size:16px}
+.steps span{font-size:14px;color:var(--sub);line-height:1.6}
+.gbtns{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px;position:sticky;bottom:-18px;background:var(--card);padding:12px 0 6px;border-top:1px solid var(--line)}
+.ar-btn:disabled{opacity:.55}
 @media (prefers-reduced-motion:reduce){model-viewer{--auto-rotate:0}}
 </style>
 </head>
@@ -49,20 +60,20 @@ small{color:var(--sub);font-size:13px}
 
 <section class="stage">
   <div style="position:relative">
-  <model-viewer id="mv" src="castle.glb" alt="石垣の上に建つ四重天守の架空の城の模型"
+  <model-viewer id="mv" src="castle-floor.glb" alt="石垣の上に建つ四重天守の架空の城の模型"
     camera-controls touch-action="pan-y" auto-rotate auto-rotate-delay="2500" rotation-per-second="12deg"
     camera-orbit="205deg 66deg 105%" shadow-intensity="1" shadow-softness="0.8" exposure="1.05"
     ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" interaction-prompt="none">
-    <button slot="ar-button" class="ar-btn" style="position:absolute;right:16px;bottom:16px">床に置いてARで見る</button>
-    <div class="hs" slot="hotspot-keep" data-position="0.08 0.95 0.10" data-normal="0 1 0">天守（四重）</div>
-    <div class="hs" slot="hotspot-ishigaki" data-position="0.25 0.12 -0.41" data-normal="0 0 -1">石垣</div>
-    <div class="hs" slot="hotspot-ko" data-position="-0.22 0.58 0.12" data-normal="0 1 0">小天守</div>
-    <div class="hs" slot="hotspot-sumi" data-position="0.38 0.50 -0.27" data-normal="0 1 0">隅櫓</div>
-    <div class="hs" slot="hotspot-mon" data-position="-0.06 0.41 -0.36" data-normal="0 0 -1">櫓門</div>
-    <div class="hs" slot="hotspot-hori" data-position="0.58 0.01 -0.48" data-normal="0 1 0">水堀</div>
-    <div class="hs" slot="hotspot-tenshudai" data-position="0.28 0.30 -0.06" data-normal="0 0 -1">天守台</div>
+    <div slot="ar-button" hidden></div>
+    <div class="hs" slot="hotspot-keep" data-position="0.040 0.490 0.050" data-normal="0 1 0">天守（四重）</div>
+    <div class="hs" slot="hotspot-ishigaki" data-position="0.125 0.075 -0.205" data-normal="0 0 -1">石垣</div>
+    <div class="hs" slot="hotspot-ko" data-position="-0.110 0.305 0.060" data-normal="0 1 0">小天守</div>
+    <div class="hs" slot="hotspot-sumi" data-position="0.190 0.265 -0.135" data-normal="0 1 0">隅櫓</div>
+    <div class="hs" slot="hotspot-mon" data-position="-0.030 0.220 -0.180" data-normal="0 0 -1">櫓門</div>
+    <div class="hs" slot="hotspot-hori" data-position="0.290 0.020 -0.240" data-normal="0 1 0">水堀</div>
   </model-viewer>
   <div id="prog">模型を読み込んでいます…</div>
+  <button id="arOpen" class="ar-btn" type="button" style="position:absolute;right:16px;bottom:16px">床に置いてARで見る</button>
   </div>
   <div class="bar">
     <button id="lbl" type="button" aria-pressed="true">名札を隠す</button>
@@ -76,8 +87,9 @@ small{color:var(--sub);font-size:13px}
     <h2>ARで見るには</h2>
     <ol>
       <li>このページをスマホで開きます。</li>
-      <li>「床に置いてARで見る」を押して、カメラを床に向けます。</li>
-      <li>お城が床に現れます。二本指で大きさや向きを変えられます。</li>
+      <li>「床に置いてARで見る」を押すと、使い方の説明が出ます。</li>
+      <li>「ARを始める」を押して、カメラを床に向けてゆっくり左右に動かします。</li>
+      <li>お城が床に現れます。指1本で移動、指2本で回転と大きさを変えられます。</li>
     </ol>
     <p style="margin-top:10px"><a href="panel.html" style="color:var(--shu)">縄張り図パネルにかざす版はこちら</a></p>
     <p style="margin-top:6px"><a href="photo.html" style="color:var(--shu)">お城と記念撮影（フォトフレーム）はこちら</a></p>
@@ -89,7 +101,7 @@ small{color:var(--sub);font-size:13px}
       <li>石垣は少し傾けて積み、石ごとに色を変えて石積みらしく見せています。</li>
       <li>天守は下層ほど大きく、各層の下半分を黒い板張り、上を白い漆喰にしています。</li>
       <li>屋根の端に金の鯱、正面に小さな破風をつけています。</li>
-      <li>実物大ではなく、床に置くと幅1.7mほどの模型サイズです。</li>
+      <li>実物大ではなく、床に置くと幅85cmほどの模型サイズです。</li>
     </ul>
   </div>
   <div class="card">
@@ -104,6 +116,28 @@ small{color:var(--sub);font-size:13px}
   </div>
 </div></main>
 
+
+<div id="guide" class="guide" hidden role="dialog" aria-modal="true" aria-labelledby="gTitle">
+  <div class="gbox">
+    <h2 id="gTitle">ARでお城を床に置くコツ</h2>
+    <ol class="steps">
+      <li><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="28" cy="16" r="6"/><path d="M28 4v3M28 25v3M16 16h3M37 16h3"/><path d="M8 46h40M12 40l4 6M22 40l3 6M32 40l2 6M42 40l1 6"/></svg>
+        <div><b>明るくて、模様のある床を選ぶ</b><span>真っ白な床やツルツルの床は苦手です。木目やタイル、敷物のある床の方が安定します。</span></div></li>
+      <li><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="20" y="12" width="16" height="28" rx="3"/><path d="M8 26c-3 4-3 8 0 12M48 26c3 4 3 8 0 12"/><path d="M14 48h28"/></svg>
+        <div><b>スマホを床に向けて、ゆっくり左右に動かす</b><span>床を覚えるまで数秒かかります。お城が床にピタッと置かれるまで待ってください。</span></div></li>
+      <li><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 30V14a4 4 0 0 1 8 0v12"/><path d="M30 24a4 4 0 0 1 8 0v4a4 4 0 0 1 8 0v8c0 8-6 14-14 14h-2c-6 0-10-4-12-8l-4-8a4 4 0 0 1 7-4l3 4"/></svg>
+        <div><b>指で動かす</b><span>指1本でなぞると移動、指2本でひねると回転、指2本を広げる・狭めると大きさが変わります。</span></div></li>
+      <li><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M44 28a16 16 0 1 1-5-11.6"/><path d="M44 10v8h-8"/></svg>
+        <div><b>ずれたら、床を映し直す</b><span>スマホを床に向けたまま少し待つと位置が直ります。それでもずれるときは一度ARを閉じて、もう一度開いてください。iPhone はお城をダブルタップすると元の大きさに戻ります。</span></div></li>
+      <li><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="16" width="40" height="28" rx="4"/><circle cx="28" cy="30" r="8"/><path d="M20 16l3-5h10l3 5"/></svg>
+        <div><b>写真を撮る</b><span>iPhone は画面下の白い丸ボタンで撮影できます（長押しで動画）。Android は画面のスクリーンショットで保存してください。</span></div></li>
+    </ol>
+    <div class="gbtns">
+      <button id="gClose" type="button">閉じる</button>
+      <button id="gStart" class="ar-btn" type="button">ARを始める</button>
+    </div>
+  </div>
+</div>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
 <script>
 {
@@ -134,6 +168,19 @@ small{color:var(--sub);font-size:13px}
     rot.setAttribute('aria-pressed', String(!on));
   });
 
+
+  const arOpen = document.getElementById('arOpen'), guide = document.getElementById('guide');
+  arOpen.addEventListener('click', () => { guide.hidden = false; document.getElementById('gStart').focus(); });
+  document.getElementById('gClose').addEventListener('click', () => { guide.hidden = true; arOpen.focus(); });
+  guide.addEventListener('click', e => { if (e.target === guide) guide.hidden = true; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') guide.hidden = true; });
+  document.getElementById('gStart').addEventListener('click', () => { guide.hidden = true; mv.activateAR(); });
+  mv.addEventListener('load', () => {
+    if (!mv.canActivateAR) {
+      arOpen.disabled = true;
+      arOpen.textContent = 'この画面ではARが使えません';
+    }
+  });
   document.getElementById('front').addEventListener('click', () => {
     mv.cameraOrbit = '205deg 66deg 105%';
     mv.cameraTarget = 'auto auto auto';
