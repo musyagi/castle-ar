@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>お城と記念撮影</title>
+<style>
+  :root { --ink: #f4ecd8; --shu: #b8342a; --wood: #2b211b; --gold: #c9a24a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #14100d; color: var(--ink);
+    font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", system-ui, sans-serif; overflow: hidden;
+    -webkit-user-select: none; user-select: none; }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: env(safe-area-inset-top) 8px calc(env(safe-area-inset-bottom) + 10px); }
+  /* the 3:4 photo area: what you see is exactly what gets saved */
+  #stage { position: relative; aspect-ratio: 3 / 4; width: min(100vw - 16px, (100vh - 150px) * 3 / 4);
+    background: linear-gradient(#8fb8d8, #d9e6ee 70%, #a8b79a); overflow: hidden; border-radius: 4px; touch-action: none; }
+  @supports (height: 100dvh) { #stage { width: min(100vw - 16px, (100dvh - 150px) * 3 / 4); } }
+  #stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+  video { object-fit: cover; }
+  video.mirror { transform: scaleX(-1); }
+  #frame { pointer-events: none; }
+  #gl { touch-action: none; }
+  #flash { background: #fff; opacity: 0; pointer-events: none; transition: opacity .35s; }
+  #flash.on { opacity: .85; transition: none; }
+  #tip { inset: auto 0 22% 0; height: auto; text-align: center; font-size: 15px; line-height: 1.6; pointer-events: none;
+    text-shadow: 0 1px 4px #000, 0 0 2px #000; transition: opacity .6s; }
+  .bar { display: flex; align-items: center; justify-content: center; gap: 22px; }
+  button { font: inherit; font-size: 15px; color: var(--ink); background: #3a2c22; border: 1px solid #5a4636;
+    border-radius: 24px; min-height: 44px; min-width: 44px; padding: 0 16px; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  #shot { width: 72px; height: 72px; border-radius: 50%; background: #f4ecd8; border: 5px solid var(--shu); padding: 0; }
+  #shot:active { transform: scale(.94); }
+  .small { display: flex; flex-direction: column; gap: 8px; }
+  /* overlays */
+  .sheet { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: 24px; background: rgba(20, 16, 13, .96); text-align: center; }
+  .sheet[hidden] { display: none; }
+  .sheet h1 { font-size: 26px; margin: 0; letter-spacing: .05em; }
+  .sheet p { margin: 0; max-width: 30em; line-height: 1.7; font-size: 15px; }
+  .primary { background: var(--shu); border-color: var(--shu); font-weight: 700; font-size: 17px; padding: 0 28px; min-height: 50px; }
+  #result img { max-width: min(86vw, 420px); max-height: 62vh; border-radius: 4px; box-shadow: 0 6px 24px rgba(0,0,0,.6);
+    -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  #err { color: #ff9a8a; }
+  a.btn { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); background: #3a2c22;
+    border: 1px solid #5a4636; border-radius: 24px; min-height: 44px; padding: 0 16px; font-size: 15px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="gl"></canvas>
+    <img id="frame" src="frame.png" alt="">
+    <div id="flash"></div>
+    <div id="tip">指1本でお城を動かす<br>指2本で拡大・回転</div>
+  </div>
+  <div class="bar">
+    <div class="small">
+      <button id="flip" type="button">カメラ切替</button>
+      <button id="base" type="button" aria-pressed="true">堀を隠す</button>
+    </div>
+    <button id="shot" type="button" aria-label="撮影する"></button>
+    <div class="small">
+      <button id="reset" type="button">位置を戻す</button>
+      <button id="turn" type="button">向きを変える</button>
+    </div>
+  </div>
+</div>
+
+<div id="start" class="sheet">
+  <h1>お城と記念撮影</h1>
+  <p>カメラの映像に架空城が現れます。好きな場所にお城を置いて、枠つきの写真を撮りましょう。</p>
+  <button id="go" class="primary" type="button">カメラを起動する</button>
+  <p><small>カメラの使用を求められたら「許可」を押してください。撮った写真はこのスマホの中だけに保存され、どこにも送信されません。</small></p>
+  <p id="err" role="alert"></p>
+  <button id="nocam" type="button" hidden>カメラなしで試す</button>
+</div>
+
+<div id="result" class="sheet" hidden>
+  <img id="photo" alt="撮影した写真">
+  <p id="saveHint">画像を長押しすると保存できます。</p>
+  <div class="row">
+    <button id="share" class="primary" type="button" hidden>保存・共有する</button>
+    <a id="dl" class="btn" download="kakuujo.png">ダウンロード</a>
+    <button id="again" type="button">撮り直す</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const OUT_W = 1080, OUT_H = 1440;          // saved photo size (same as frame.png)
+const $ = id => document.getElementById(id);
+const stage = $('stage'), video = $('video'), glCanvas = $('gl'), frameImg = $('frame');
+
+// ---------- three.js scene ----------
+const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.setClearColor(0x000000, 0);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 3 / 4, 0.05, 50);
+camera.position.set(0, 1.25, 4.2);
+camera.lookAt(0, 0.35, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x7a6a50, 1.3));
+const sun = new THREE.DirectionalLight(0xfff4e0, 1.9);
+sun.position.set(-2, 4, 3);
+scene.add(sun);
+
+const holder = new THREE.Group();          // moved / scaled / turned by gestures
+scene.add(holder);
+// soft contact shadow so the castle sits on the ground
+const sc = document.createElement('canvas'); sc.width = sc.height = 128;
+{ const x = sc.getContext('2d'); const gr = x.createRadialGradient(64, 64, 4, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); }
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.0),
+  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
+shadow.rotation.x = -Math.PI / 2; shadow.position.y = -0.031;
+holder.add(shadow);
+
+const baseMeshes = [];
+const START = { x: 0, y: -0.3, s: 0.6, r: -0.45 };
+const state = { ...START };
+function applyState() {
+  holder.position.set(state.x, state.y, 0);
+  holder.scale.setScalar(state.s);
+  holder.rotation.y = state.r;
+}
+applyState();
+
+new GLTFLoader().load('castle.glb', gltf => {
+  const castle = gltf.scene;
+  castle.rotation.y = Math.PI;             // gate faces the viewer
+  castle.traverse(o => { if (o.isMesh && ['grass', 'water'].includes(o.material.name)) baseMeshes.push(o); });
+  holder.add(castle);
+}, undefined, e => console.error('castle.glb', e));
+
+function resize() {
+  const r = stage.getBoundingClientRect();
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(r.width, r.height, false);
+}
+new ResizeObserver(resize).observe(stage);
+renderer.setAnimationLoop(() => renderer.render(scene, camera));
+
+// ---------- gestures: 1 finger move, 2 fingers pinch + twist, wheel zoom ----------
+const pts = new Map();
+let last = null;
+function snapshot() {
+  const p = [...pts.values()];
+  if (p.length === 1) return { n: 1, x: p[0].x, y: p[0].y };
+  const [a, b] = p;
+  return { n: 2, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2,
+    d: Math.hypot(b.x - a.x, b.y - a.y), ang: Math.atan2(b.y - a.y, b.x - a.x) };
+}
+function hideTip() { $('tip').style.opacity = 0; }
+glCanvas.addEventListener('pointerdown', e => {
+  glCanvas.setPointerCapture(e.pointerId);
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size <= 2) last = snapshot();
+  hideTip();
+});
+glCanvas.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size > 2) return;
+  const now = snapshot();
+  if (last && now.n === last.n) {
+    const k = 3.2 / stage.clientHeight;    // screen pixels -> scene units (roughly)
+    state.x += (now.x - last.x) * k;
+    state.y -= (now.y - last.y) * k;
+    if (now.n === 2) {
+      state.s = Math.min(4, Math.max(0.25, state.s * now.d / last.d));
+      state.r -= now.ang - last.ang;
+    }
+    applyState();
+  }
+  last = now;
+});
+const lift = e => { pts.delete(e.pointerId); last = pts.size ? snapshot() : null; };
+glCanvas.addEventListener('pointerup', lift);
+glCanvas.addEventListener('pointercancel', lift);
+glCanvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  state.s = Math.min(4, Math.max(0.25, state.s * Math.exp(-e.deltaY * 0.0015)));
+  applyState(); hideTip();
+}, { passive: false });
+
+$('reset').onclick = () => { Object.assign(state, START); applyState(); };
+$('turn').onclick = () => { state.r += Math.PI / 4; applyState(); };
+$('base').onclick = () => {
+  const show = !baseMeshes[0]?.visible;
+  baseMeshes.forEach(m => { m.visible = show; });
+  $('base').textContent = show ? '堀を隠す' : '堀を表示';
+  $('base').setAttribute('aria-pressed', String(show));
+};
+
+// ---------- camera ----------
+let facing = 'environment', stream = null, cameraOn = false;
+async function startCamera() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1440 } },
+  });
+  video.srcObject = stream;
+  await video.play();
+  video.classList.toggle('mirror', facing === 'user');
+  cameraOn = true;
+}
+$('go').onclick = async () => {
+  $('go').disabled = true; $('err').textContent = '';
+  try {
+    await startCamera();
+    $('start').hidden = true;
+  } catch (e) {
+    console.error(e);
+    $('go').disabled = false;
+    $('err').textContent = 'カメラを起動できませんでした。カメラの使用を許可しているか確認してください。';
+    $('nocam').hidden = false;
+  }
+};
+$('nocam').onclick = () => { $('start').hidden = true; };
+$('flip').onclick = async () => {
+  if (!cameraOn) return;
+  facing = facing === 'user' ? 'environment' : 'user';
+  try { await startCamera(); } catch (e) { console.error(e); }
+};
+
+// ---------- shutter ----------
+let photoURL = null, photoBlob = null;
+function drawCover(ctx, src, sw, sh, mirror) {
+  const target = OUT_W / OUT_H, srcRatio = sw / sh;
+  let cw = sw, ch = sh;
+  if (srcRatio > target) cw = sh * target; else ch = sw / target;
+  const cx = (sw - cw) / 2, cy = (sh - ch) / 2;
+  ctx.save();
+  if (mirror) { ctx.translate(OUT_W, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(src, cx, cy, cw, ch, 0, 0, OUT_W, OUT_H);
+  ctx.restore();
+}
+$('shot').onclick = async () => {
+  const out = document.createElement('canvas');
+  out.width = OUT_W; out.height = OUT_H;
+  const ctx = out.getContext('2d');
+  if (cameraOn && video.videoWidth) {
+    drawCover(ctx, video, video.videoWidth, video.videoHeight, facing === 'user');
+  } else {
+    const gr = ctx.createLinearGradient(0, 0, 0, OUT_H);
+    gr.addColorStop(0, '#8fb8d8'); gr.addColorStop(0.7, '#d9e6ee'); gr.addColorStop(1, '#a8b79a');
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, OUT_W, OUT_H);
+  }
+  renderer.render(scene, camera);
+  ctx.drawImage(glCanvas, 0, 0, OUT_W, OUT_H);
+  if (frameImg.complete && frameImg.naturalWidth) ctx.drawImage(frameImg, 0, 0, OUT_W, OUT_H);
+  // date stamp on the stone wall
+  const d = new Date();
+  ctx.font = 'bold 30px "Hiragino Sans", "Noto Sans JP", sans-serif';
+  ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+  ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.7)';
+  const ds = `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
+  ctx.strokeText(ds, OUT_W - 50, OUT_H - 26); ctx.fillStyle = '#f4ecd8'; ctx.fillText(ds, OUT_W - 50, OUT_H - 26);
+
+  $('flash').classList.add('on');
+  requestAnimationFrame(() => requestAnimationFrame(() => $('flash').classList.remove('on')));
+
+  photoBlob = await new Promise(r => out.toBlob(r, 'image/jpeg', 0.92));
+  if (photoURL) URL.revokeObjectURL(photoURL);
+  photoURL = URL.createObjectURL(photoBlob);
+  $('photo').src = photoURL;
+  const name = `kakuujo-${Date.now()}.jpg`;
+  $('dl').href = photoURL; $('dl').download = name;
+  const file = new File([photoBlob], name, { type: 'image/jpeg' });
+  const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+  $('share').hidden = !canShare;
+  $('share').onclick = () => navigator.share({ files: [file] }).catch(() => {});
+  $('result').hidden = false;
+};
+$('again').onclick = () => { $('result').hidden = true; };
+</script>
+</body>
+</html>
